@@ -1,0 +1,18 @@
+{
+  "frame": {
+    "version": "1",
+    "name": "VideoShare - share your video ",
+    "iconUrl": "https://usdozf7pplhxfvrl.public.blob.vercel-storage.com/thumbnail_cmdv8gd0w000004iffg20has9-iJXFN5lixbVt1tt68JkQ9rq9gmEWdZ",
+    "homeUrl": "https://practical-cowboy-010.preview.series.engineering",
+    "imageUrl": "https://usdozf7pplhxfvrl.public.blob.vercel-storage.com/thumbnail_cmdv8gd0w000004iffg20has9-iJXFN5lixbVt1tt68JkQ9rq9gmEWdZ",
+    "buttonTitle": "Open with Ohara",
+    "splashImageUrl": "https://cdn.builder.io/api/v1/image/assets/TEMP/9756b3248bdd48d596519e7d98958e9df5588654dadf0bb17a71fc435bcb37b3?placeholderIfAbsent=true&apiKey=ad3941e5ec034c87bd50708c966e7b84",
+    "splashBackgroundColor": "#ffffff",
+    "tags": [
+      "ohara",
+      "mini-app",
+      "base",
+      "farcaster"
+    ]
+  }
+}

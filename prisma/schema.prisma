@@ -1,0 +1,219 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  username      String   @unique
+  displayName   String
+  avatar        String?
+  banner        String?  // New banner field for profile covers
+  bio           String?
+  location      String?
+  website       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Verification fields
+  isVerified                 Boolean  @default(false)
+  verificationTier          String?  // "developer", "official", "creator", "partner"
+  verificationRequestStatus String?  // "pending", "approved", "rejected", "withdrawn"
+  verificationRequestedAt   DateTime?
+  verifiedAt                DateTime?
+  verificationNotes         String?  // Admin notes for verification
+  
+  // Relationships
+  videos        Video[]
+  subscribers   Subscription[] @relation("UserSubscribers")
+  subscriptions Subscription[] @relation("UserSubscriptions")
+  comments      Comment[]
+  likes         Like[]
+  views         View[]
+  achievements  UserAchievement[]
+  verificationRequests VerificationRequest[]
+  
+  @@map("users")
+}
+
+model Video {
+  id               String   @id @default(cuid())
+  title            String
+  description      String?
+  videoUrl         String
+  thumbnailUrl     String?
+  duration         Int?     // Duration in seconds
+  viewCount        Int      @default(0)
+  likeCount        Int      @default(0)
+  dislikeCount     Int      @default(0)
+  isFileUpload     Boolean  @default(false)
+  isShort          Boolean  @default(false)  // Mark as short-form video
+  // New file upload metadata fields
+  fileSize         Int?     // File size in bytes
+  originalFileName String?  // Original filename from user
+  mimeType         String?  // MIME type of the uploaded file
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  // Foreign keys
+  userId           String
+  
+  // Relationships
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comments         Comment[]
+  likes            Like[]
+  views            View[]
+  
+  @@map("videos")
+}
+
+model Subscription {
+  id           String   @id @default(cuid())
+  subscriberId String
+  userId       String
+  createdAt    DateTime @default(now())
+  
+  // Relationships
+  subscriber   User @relation("UserSubscriptions", fields: [subscriberId], references: [id], onDelete: Cascade)
+  user         User @relation("UserSubscribers", fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Prevent duplicate subscriptions
+  @@unique([subscriberId, userId])
+  @@map("subscriptions")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Foreign keys
+  userId    String
+  videoId   String
+  
+  // Relationships
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@map("comments")
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  isLike    Boolean  // true for like, false for dislike
+  createdAt DateTime @default(now())
+  
+  // Foreign keys
+  userId    String
+  videoId   String
+  
+  // Relationships
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  // Prevent multiple likes/dislikes from same user on same video
+  @@unique([userId, videoId])
+  @@map("likes")
+}
+
+model View {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  
+  // Foreign keys
+  userId    String?  // Optional: can track anonymous views
+  videoId   String
+  
+  // Relationships
+  user      User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  video     Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@map("views")
+}
+
+model Achievement {
+  id           String   @id @default(cuid())
+  key          String   @unique // Unique identifier like "first_upload", "100_views"
+  title        String   // Display name like "First Upload"
+  description  String   // Description like "Upload your first video"
+  icon         String   // Icon name or emoji
+  category     String   // Category like "upload", "views", "subscribers", "engagement"
+  threshold    Int      @default(1) // Required count to unlock
+  points       Int      @default(10) // Points awarded for achievement
+  rarity       String   @default("common") // common, rare, epic, legendary
+  createdAt    DateTime @default(now())
+  
+  // Relationships
+  userAchievements UserAchievement[]
+  
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime    @default(now())
+  
+  // Relationships
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  
+  // Prevent duplicate achievements for same user
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+
+
+model VerificationRequest {
+  id                String   @id @default(cuid())
+  userId            String
+  requestType       String   // "creator", "official", "partner"
+  reason            String   // Why they want verification
+  additionalInfo    String?  // Any additional information
+  achievementCount  Int      @default(0) // Achievement count at time of request
+  subscriberCount   Int      @default(0) // Subscriber count at time of request
+  videoCount        Int      @default(0) // Video count at time of request
+  totalViews        Int      @default(0) // Total views at time of request
+  status            String   @default("pending") // "pending", "approved", "rejected", "under_review"
+  adminNotes        String?  // Admin review notes
+  reviewedBy        String?  // Admin who reviewed
+  reviewedAt        DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relationships
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("verification_requests")
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  imageUrl    String?
+  link        String?  // Optional link for clickable events
+  isActive    Boolean  @default(true)
+  startDate   DateTime @default(now())
+  endDate     DateTime?
+  priority    Int      @default(0)  // Higher priority shows first
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("events")
+}
